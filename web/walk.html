@@ -11,6 +11,9 @@ SPDX-License-Identifier: AGPL-3.0-or-later
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>new scan · openprobe</title>
   <link rel="stylesheet" href="css/style.css">
+  <script src="vendor/pocketbase.umd.js" defer></script>
+  <script src="js/pb.js" defer></script>
+  <script src="js/outbox.js" defer></script>
   <script src="js/walk.js" defer></script>
 </head>
 <body>
@@ -19,7 +22,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <nav>
       <a href="buildings.html">buildings</a>
       <a href="probe.html">probe</a>
-      <a href="index.html">log out</a>
+      <a href="./?logout">log out</a>
     </nav>
   </header>
 
@@ -72,6 +75,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
         </div>
 
         <button class="primary">start scan</button>
+        <p id="setup-message" class="error" role="alert"></p>
       </form>
     </section>
 

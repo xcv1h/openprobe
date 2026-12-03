@@ -11,6 +11,9 @@ SPDX-License-Identifier: AGPL-3.0-or-later
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>probe · openprobe</title>
   <link rel="stylesheet" href="css/style.css">
+  <script src="vendor/pocketbase.umd.js" defer></script>
+  <script src="js/pb.js" defer></script>
+  <script src="js/probe.js" defer></script>
 </head>
 <body>
   <header>
@@ -18,21 +21,19 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <nav>
       <a href="buildings.html">buildings</a>
       <a href="probe.html" aria-current="page">probe</a>
-      <a href="index.html">log out</a>
+      <a href="./?logout">log out</a>
     </nav>
   </header>
 
   <main>
-    <h1>probe</h1>
+    <h1 id="probe-name">probe</h1>
 
-    <!-- Placeholder values. Online while bound to a running scan, so it pulses.
-         Idle would be class="status ok" (quiet), offline "○ offline" in class="status offline". -->
-    <dl>
-      <dt>status</dt>     <dd class="status live"><span class="pulse" aria-hidden="true">●</span> online</dd>
-      <dt>bound scan</dt> <dd><a href="scan.html">Building B</a></dd>
-      <dt>last frame</dt> <dd>12s ago, <span class="dev">SW-ACCESS-01</span> GigabitEthernet1/0/24</dd>
-    </dl>
+    <!-- Filled in by probe.js. Online while bound to a running scan, so it pulses.
+         Idle is class="status ok" (quiet), offline "○ offline" in class="status offline". -->
+    <dl id="probe-info"></dl>
+    <p id="probe-message"></p>
 
+    <!-- Placeholder until the probe streams its console: nothing in PocketBase holds this yet -->
     <h2>console</h2>
     <div class="console-bar">
       <span><span aria-hidden="true">●</span> console · 9600 8N1 · <span class="dev">SW-ACCESS-01</span></span>

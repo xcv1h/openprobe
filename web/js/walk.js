@@ -3,41 +3,38 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 // The scan walk: setup, then one screen per switch, then a summary.
-// A clickable stub: placeholder data, and a "next state" button stands in for the probe.
+// Buildings and probes come from PocketBase. The probe itself is still a stub: a
+// "next state" button stands in for it, and `switches` for what it would read. What
+// the stub "finds" is recorded as a real scan, kept on this phone and uploaded
+// (outbox.js), so the rest of the app sees it like any other scan.
 
 const MINUTE = 60 * 1000;      // milliseconds, the unit Date.now() uses
-const HOUR = 60 * MINUTE;
-const now = Date.now();
 
-// Placeholder data, the same as in buildings.js.
-// Later: pb.collection('buildings') and pb.collection('probes').
-const buildings = [
-  { id: 'b1', name: 'Building B' },
-  { id: 'b2', name: 'Warehouse 3' },
-  { id: 'b3', name: 'Main office' },
-  { id: 'b4', name: 'Library' },
-  { id: 'b5', name: 'Annex' },
-  { id: 'b6', name: 'Gym' },
-];
-const probes = [
-  { id: 'p1', name: 'probe-01', last_seen: new Date(now - 12 * 1000) },
-  { id: 'p2', name: 'probe-02', last_seen: new Date(now - 3 * HOUR) },
-];
+const me = requireLogin();
+
+// Filled by init() from PocketBase.
+let buildings = [];   // { id, name }
+let probes = [];      // { id, name, last_seen }
 
 // What the probe would find, one switch per stop, in the order the technician walks.
 // Neighbor names are as CDP reports them: hostname.domain.
+//   port:   this switch's port the neighbor is on ("from Gi1/0/2")
+//   remote: the neighbor's port, as CDP reports it
 // Later: the probe sends this as it reads each switch.
 const switches = [
-  { name: 'SW-CORE-01', domain: 'lab.local', neighbors: [
-    { name: 'SW-ACCESS-02.lab.local', port: 'Gi1/0/2' },
-    { name: 'SW-ACCESS-01.lab.local', port: 'Gi1/0/1' },
-  ] },
-  { name: 'SW-ACCESS-01', domain: 'lab.local', neighbors: [
-    { name: 'SW-CORE-01.lab.local', port: 'Gi1/0/24' },
-  ] },
-  { name: 'SW-ACCESS-02', domain: 'lab.local', neighbors: [
-    { name: 'SW-CORE-01.lab.local', port: 'Gi1/0/24' },
-  ] },
+  { name: 'SW-CORE-01', domain: 'lab.local', platform: 'cisco WS-C3850-24T', version: '16.12.4',
+    ip: '10.0.0.3', capabilities: 'R S I', neighbors: [
+      { name: 'SW-ACCESS-02.lab.local', port: 'Gi1/0/2', remote: 'Gi1/0/24' },
+      { name: 'SW-ACCESS-01.lab.local', port: 'Gi1/0/1', remote: 'Gi1/0/24' },
+    ] },
+  { name: 'SW-ACCESS-01', domain: 'lab.local', platform: 'cisco WS-C2960X-24TS-L', version: '15.2(7)E8',
+    ip: '10.0.0.2', capabilities: 'S I', neighbors: [
+      { name: 'SW-CORE-01.lab.local', port: 'Gi1/0/24', remote: 'Gi1/0/1' },
+    ] },
+  { name: 'SW-ACCESS-02', domain: 'lab.local', platform: 'cisco WS-C2960X-48TS-L', version: '15.2(7)E8',
+    ip: '10.0.0.4', capabilities: 'S I', neighbors: [
+      { name: 'SW-CORE-01.lab.local', port: 'Gi1/0/24', remote: 'Gi1/0/2' },
+    ] },
 ];
 
 // The steps listed under the ask, the same for every stop.
@@ -81,7 +78,7 @@ const CASES = {
     actions: { skip: 'skip this switch' },
   },
   'session left open': {
-    state: 'login', mark: 'finding', note: 'session left open',
+    state: 'login', mark: 'finding', note: 'session left open', kind: 'session_open',
     ask: ["someone left a privileged session open on this console. scanning anyway; it's recorded as a finding."],
   },
   'already scanned': {
@@ -90,7 +87,7 @@ const CASES = {
     actions: { retry: 'scan again', skip: 'skip' },
   },
   'CDP off': {
-    state: 'reading', mark: 'finding', note: 'CDP off',
+    state: 'reading', mark: 'finding', note: 'CDP off', kind: 'cdp_off',
     ask: ["CDP is off on this switch. it's on the map with no links."],
   },
   'unreadable output': {
@@ -123,6 +120,59 @@ const walk = {
   visited: [],      // switches whose stop is done, in walk order
   findings: [],     // "CDP off on SW-ACCESS-01"
 };
+
+// The scan as it goes to PocketBase (docs/schema.md, "On the phone"), made at `start scan`.
+// Saved to this phone after every change; uploaded after each stop and at the end.
+let scan = null;
+
+// Uploads run one at a time, in order. A failed one just waits for the next try:
+// everything is on the phone, and the buildings page tries again too.
+let sending = Promise.resolve();
+function save() {
+  outbox.save(scan).catch(err => console.error('could not keep the scan on this phone:', err));
+}
+function send() {
+  sending = sending
+    .then(() => outbox.save(scan))
+    .then(() => outbox.upload(scan))
+    .catch(err => console.warn('upload stopped, will retry:', err));
+  return sending;
+}
+
+// The current stop's record, made the first time something happens at it.
+function stopRecord() {
+  const number = walk.index + 1;
+  let stop = scan.stops.find(s => s.number === number);
+  if (!stop) {
+    stop = { id: outbox.newId(), number, result: '', raw: '' };
+    scan.stops.push(stop);
+  }
+  return stop;
+}
+
+// A device by its CDP id, made the first time it's seen or heard of.
+function deviceRecord(deviceId) {
+  let device = scan.devices.find(d => d.device_id === deviceId);
+  if (!device) {
+    device = { id: outbox.newId(), device_id: deviceId, platform: '', version: '', mgmt_ip: '', capabilities: '', stop: '' };
+    scan.devices.push(device);
+  }
+  return device;
+}
+
+// The switch at this stop confirms itself, and reports its neighbors and the cables to them.
+function recordSwitch(sw) {
+  const stop = stopRecord();
+  stop.result = 'done';
+  const self = deviceRecord(fullName(sw));
+  Object.assign(self, { platform: sw.platform, version: sw.version, mgmt_ip: sw.ip, capabilities: sw.capabilities, stop: stop.id });
+  for (const n of sw.neighbors) {
+    const neighbor = deviceRecord(n.name);   // heard: no stop until a stop confirms it
+    if (!scan.links.some(l => l.device === self.id && l.local_port === n.port)) {
+      scan.links.push({ id: outbox.newId(), device: self.id, local_port: n.port, neighbor: neighbor.id, remote_port: n.remote, native_vlan: 1 });
+    }
+  }
+}
 
 // plural(1, 'scan', 'scans') -> "1 scan", plural(3, 'scan', 'scans') -> "3 scans"
 function plural(n, one, many) {
@@ -159,12 +209,15 @@ function addRow(dl, label, value) {
   dt.textContent = label;
   dd.textContent = value;
   dl.append(dt, dd);
+  return dd;
 }
 
 // The current switch's stop is done. Once only: a stub case can rewind a finished stop.
 function markVisited() {
   const sw = switches[walk.index];
   if (!walk.visited.includes(sw)) walk.visited.push(sw);
+  recordSwitch(sw);
+  send();   // after each stop, if there's signal
 }
 
 function fullName(sw) {
@@ -232,8 +285,6 @@ function buildingChoice(id, name, isNew) {
   return label;
 }
 
-buildings.sort((a, b) => a.name.localeCompare(b.name));
-for (const b of buildings) buildingList.append(buildingChoice(b.id, b.name, false));
 
 function chosenBuilding() {
   return buildingList.querySelector('input:checked');   // null until one is picked
@@ -296,51 +347,75 @@ buildingList.addEventListener('click', event => {
   }
 });
 
-// From the buildings page: ?building=b1 picks it, ?add=Warehouse%204 adds it,
-// ?add on its own goes straight to the filter to type a name.
-const params = new URLSearchParams(location.search);
-const fromLink = buildingList.querySelector(`input[value="${CSS.escape(params.get('building') || '')}"]`);
-if (fromLink) {
-  fromLink.checked = true;
-  updatePicked();
-  picker.open = false;
-} else if (params.get('add')) {
-  addBuilding(params.get('add').trim());
-} else if (params.has('add')) {
-  buildingFilter.focus();
+// Loads buildings and probes, and fills in the setup form with them.
+async function init() {
+  [buildings, probes] = await Promise.all([
+    pb.collection('buildings').getFullList({ fields: 'id,name' }),
+    pb.collection('probes').getFullList({ sort: 'name', fields: 'id,name,last_seen' }),
+  ]);
+  for (const p of probes) p.last_seen = pbDate(p.last_seen) || new Date(0);
+
+  buildings.sort((a, b) => a.name.localeCompare(b.name));
+  for (const b of buildings) buildingList.append(buildingChoice(b.id, b.name, false));
+
+  // From the buildings page: ?building=b1 picks it, ?add=Warehouse%204 adds it,
+  // ?add on its own goes straight to the filter to type a name.
+  const params = new URLSearchParams(location.search);
+  const fromLink = buildingList.querySelector(`input[value="${CSS.escape(params.get('building') || '')}"]`);
+  if (fromLink) {
+    fromLink.checked = true;
+    updatePicked();
+    picker.open = false;
+  } else if (params.get('add')) {
+    addBuilding(params.get('add').trim());
+  } else if (params.has('add')) {
+    buildingFilter.focus();
+  }
+
+  // One radio per probe. An offline probe can't be picked, and the line under it says why.
+  let firstOnline = true;
+  for (const p of probes) {
+    const online = isOnline(p);
+    const label = document.createElement('label');
+    const input = document.createElement('input');
+    const mark = document.createElement('span');
+    input.type = 'radio';
+    input.name = 'probe';
+    input.value = p.id;
+    input.required = true;
+    input.disabled = !online;
+    if (online && firstOnline) {
+      input.checked = true;
+      firstOnline = false;
+    }
+    label.className = online ? 'choice' : 'choice disabled';
+    mark.className = online ? 'status ok' : 'status offline';
+    mark.append(icon(online ? '●' : '○'), online ? ' online' : ' offline');
+    label.append(input, ' ' + p.name + ' ', mark);
+    document.getElementById('probes').append(label);
+
+    if (!online) {
+      const why = document.createElement('p');
+      why.className = 'help';
+      why.id = 'why-' + p.id;
+      why.textContent = `last seen ${ago(p.last_seen)}, so it can't scan. switch it on and reload this page.`;
+      input.setAttribute('aria-describedby', why.id);
+      document.getElementById('probes').append(why);
+    }
+  }
+  if (probes.length === 0) {
+    const none = document.createElement('p');
+    none.className = 'help';
+    none.textContent = 'no probes yet. add one in the PocketBase dashboard, under probes.';
+    document.getElementById('probes').append(none);
+  }
 }
 
-// One radio per probe. An offline probe can't be picked, and the line under it says why.
-let firstOnline = true;
-for (const p of probes) {
-  const online = isOnline(p);
-  const label = document.createElement('label');
-  const input = document.createElement('input');
-  const mark = document.createElement('span');
-  input.type = 'radio';
-  input.name = 'probe';
-  input.value = p.id;
-  input.required = true;
-  input.disabled = !online;
-  if (online && firstOnline) {
-    input.checked = true;
-    firstOnline = false;
-  }
-  label.className = online ? 'choice' : 'choice disabled';
-  mark.className = online ? 'status ok' : 'status offline';
-  mark.append(icon(online ? '●' : '○'), online ? ' online' : ' offline');
-  label.append(input, ' ' + p.name + ' ', mark);
-  document.getElementById('probes').append(label);
-
-  if (!online) {
-    const why = document.createElement('p');
-    why.className = 'help';
-    why.id = 'why-' + p.id;
-    why.textContent = `last seen ${ago(p.last_seen)}, so it can't scan. switch it on and reload this page.`;
-    input.setAttribute('aria-describedby', why.id);
-    document.getElementById('probes').append(why);
-  }
-}
+init().catch(err => {
+  const message = document.getElementById('setup-message');
+  message.textContent = loadError(err);
+  setupForm.querySelector('button.primary').disabled = true;
+});
 
 // "one for all" asks for the password here; the other modes don't.
 document.getElementById('mode').addEventListener('change', () => {
@@ -363,10 +438,27 @@ setupForm.addEventListener('submit', event => {
   walk.isNew = chosen.value === 'new';
   walk.where = walk.isNew ? document.getElementById('where').value.trim() : '';
   walk.probe = setupForm.elements.probe.value;
-  // Later: create the scan in PocketBase, and the building first if it is new
-  // (any technician may: the buildings createRule is just "@request.auth.id != ''").
-  // Offline, both wait on this phone and go up together. Then bind the probe, and send the probe
-  // the password mode (and the one password). The password goes to the probe only, never to the database.
+  // A new building goes up together with the scan, first, so this works offline too.
+  scan = {
+    id: outbox.newId(),
+    building: walk.isNew
+      ? { id: outbox.newId(), name: walk.building, location: walk.where, isNew: true }
+      : { id: chosen.value },
+    probe: walk.probe,
+    technician: me.id,
+    started: new Date().toISOString(),
+    finished: null,
+    status: 'running',
+    password_mode: walk.mode,
+    stops: [],
+    devices: [],
+    links: [],
+    findings: [],
+    sent: {},
+  };
+  send();
+  // Later: send the probe the password mode (and the one password).
+  // The password goes to the probe only, never to the database.
   show('stop');
   renderStop();
 });
@@ -502,6 +594,8 @@ function nextState() {
   let i = STATES.findIndex(s => s.id === walk.state) + 1;
   if (STATES[i].id === 'password' && walk.mode !== 'ask') i++;   // the password step is only for "ask per switch"
   walk.state = STATES[i].id;
+  stopRecord();   // something happened here: the stop exists from now on
+  save();
   if (walk.state === 'done') markVisited();
   renderStop();
 }
@@ -520,7 +614,14 @@ function showCase(key) {
   const c = CASES[key];
   walk.case = key;
   walk.state = c.state;
-  if (c.mark === 'finding') walk.findings.push(c.note + ' on ' + switches[walk.index].name);
+  const stop = stopRecord();
+  if (c.mark === 'finding') {
+    walk.findings.push(c.note + ' on ' + switches[walk.index].name);
+    if (!scan.findings.some(f => f.stop === stop.id && f.kind === c.kind)) {
+      scan.findings.push({ id: outbox.newId(), stop: stop.id, kind: c.kind, note: '' });
+    }
+  }
+  save();
   renderStop();
 }
 
@@ -545,7 +646,11 @@ document.getElementById('keep').addEventListener('click', () => {
   markVisited();
   renderStop();
 });
-document.getElementById('skip').addEventListener('click', nextSwitch);
+document.getElementById('skip').addEventListener('click', () => {
+  stopRecord().result = 'skipped';
+  send();
+  nextSwitch();
+});
 finishButton.addEventListener('click', showSummary);
 document.getElementById('next-state').addEventListener('click', nextState);
 
@@ -560,8 +665,16 @@ for (const key of Object.keys(CASES)) {
 // ---- 3. Summary ----
 
 // Only the lines there is data for.
-function showSummary() {
+async function showSummary() {
   const left = unvisited();
+  // A stop still in progress at the end didn't finish.
+  for (const stop of scan.stops) if (!stop.result) stop.result = 'skipped';
+  scan.status = 'finished';
+  scan.finished = new Date().toISOString();
+  scan.device_count = scan.devices.length;
+  // devices_down and devices_stale stay 0 until their meaning is settled
+  // (docs/schema.md, "Open questions").
+
   const dl = document.getElementById('summary-list');
   dl.replaceChildren();
   if (walk.building) addRow(dl, 'building', walk.building + (walk.isNew ? ' · new' : ''));
@@ -570,8 +683,17 @@ function showSummary() {
   addRow(dl, 'devices', String(walk.visited.length + left.length));
   if (walk.findings.length > 0) addRow(dl, 'findings', walk.findings.join(' · '));
   if (left.length > 0) addRow(dl, 'unvisited', left.map(u => u.name).join(' · '));
-  // Later: save the scan to PocketBase. Offline, keep it on this phone (IndexedDB)
-  // and send it when back online; the buildings page counts it as unsent.
-  if (!navigator.onLine) addRow(dl, 'unsent', 'kept on this phone until it is back online');
+  const sending = addRow(dl, 'sent', 'sending…');
   show('summary');
+
+  // Offline, the scan stays on this phone (IndexedDB) and goes up when the
+  // buildings page is opened with signal; that page counts it as unsent.
+  await send();
+  if (outbox.pending(scan).length === 0) {
+    sending.textContent = 'yes';
+    await outbox.remove(scan.id);
+  } else {
+    sending.previousElementSibling.textContent = 'unsent';
+    sending.textContent = 'kept on this phone until it is back online';
+  }
 }

@@ -224,6 +224,8 @@ input {
 }
 input:focus { outline: none; border-bottom-color: var(--ink); }   /* inputs show focus with their underline */
 form button { justify-self: start; }
+.error { color: var(--signal-ink); margin: 0; }   /* a login or upload that didn't work */
+.error:empty { display: none; }
 
 /* Buildings page */
 .overview { color: var(--ink-muted); margin: 0; }

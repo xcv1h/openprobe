@@ -9,8 +9,11 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Building B · openprobe</title>
+  <title>scan · openprobe</title>
   <link rel="stylesheet" href="css/style.css">
+  <script src="vendor/pocketbase.umd.js" defer></script>
+  <script src="js/pb.js" defer></script>
+  <script src="js/scan.js" defer></script>
 </head>
 <body>
   <header>
@@ -18,17 +21,18 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <nav>
       <a href="buildings.html">buildings</a>
       <a href="probe.html">probe</a>
-      <a href="index.html">log out</a>
+      <a href="./?logout">log out</a>
     </nav>
   </header>
 
   <main>
-    <h1><a href="buildings.html">buildings</a> / Building B</h1>
-    <p class="status live"><span class="pulse" aria-hidden="true">●</span> live</p>
+    <h1><a href="buildings.html">buildings</a> / <span id="building-name"></span></h1>
+    <!-- "● live" while the scan runs, else when it finished and who walked it (scan.js) -->
+    <p id="scan-status" class="status"></p>
 
     <!-- One row per record in `devices` where scan = this scan, sorted by stop, then name.
          A device only heard from a neighbour has no stop yet: class="heard", sorted last.
-         A device older than its CDP holdtime gets "▲ stale" beside its stop. Placeholder rows. -->
+         Filled in by scan.js. -->
     <!-- tabindex and a label so keyboard users can focus the table and scroll it sideways -->
     <div class="scroll" tabindex="0" role="region" aria-label="devices">
       <table>
@@ -38,27 +42,10 @@ SPDX-License-Identifier: AGPL-3.0-or-later
             <th>address</th><th>vlan</th><th>stop</th>
           </tr>
         </thead>
-        <tbody>
-          <tr>
-            <td>SW-CORE-01</td><td>GigabitEthernet1/0/1</td><td>cisco WS-C3850-24T</td><td>16.12.4</td>
-            <td>10.0.0.3</td><td>1</td>
-            <td class="stop">stop 1 <span class="status stale"><span aria-hidden="true">▲</span> stale</span></td>
-          </tr>
-          <tr>
-            <td>SW-ACCESS-01</td><td>GigabitEthernet1/0/24</td><td>cisco WS-C2960X-24TS-L</td><td>15.2(7)E8</td>
-            <td>10.0.0.2</td><td>1</td><td class="stop">stop 2</td>
-          </tr>
-          <tr class="heard">
-            <td>RTR-EDGE-01</td><td>GigabitEthernet0/1</td><td>cisco CISCO1941/K9</td><td>15.7(3)M8</td>
-            <td>10.0.0.1</td><td>1</td><td class="stop">not yet</td>
-          </tr>
-          <tr class="heard">
-            <td>SW-ACCESS-02</td><td>GigabitEthernet1/0/2</td><td>cisco WS-C2960X-48TS-L</td><td>15.2(7)E8</td>
-            <td>10.0.0.4</td><td>1</td><td class="stop">not yet</td>
-          </tr>
-        </tbody>
+        <tbody id="devices"></tbody>
       </table>
     </div>
+    <p id="scan-message"></p>
   </main>
 </body>
 </html>

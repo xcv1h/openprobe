@@ -11,6 +11,9 @@ SPDX-License-Identifier: AGPL-3.0-or-later
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>openprobe</title>
   <link rel="stylesheet" href="css/style.css">
+  <script src="vendor/pocketbase.umd.js" defer></script>
+  <script src="js/pb.js" defer></script>
+  <script src="js/index.js" defer></script>
 </head>
 <body>
   <main class="login">
@@ -18,16 +21,16 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <!-- Decoration only: four conductors of a network cable -->
     <div class="wire" aria-hidden="true"><i class="wo"></i><i class="o"></i><i class="wg"></i><i class="b"></i></div>
 
-    <!-- Placeholder: submitting just opens the buildings list.
-         Later: pb.collection('users').authWithPassword(email, password) -->
-    <form action="buildings.html">
+    <!-- index.js logs in with pb.collection('users').authWithPassword() -->
+    <form id="login">
       <label for="email">email</label>
-      <input id="email" type="email">
+      <input id="email" name="email" type="email" autocomplete="username" required>
 
       <label for="password">password</label>
-      <input id="password" type="password">
+      <input id="password" name="password" type="password" autocomplete="current-password" required>
 
       <button class="primary">log in</button>
+      <p id="login-message" class="error" role="alert"></p>
     </form>
 
     <p class="pitch">the console password is all it needs.</p>
