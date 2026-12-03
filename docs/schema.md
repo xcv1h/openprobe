@@ -129,12 +129,17 @@ Empty (no rule) means superusers only: the PocketBase admin panel.
 
 | collection | list / view | create | update | delete |
 | --- | --- | --- | --- | --- |
+| `users` | `@request.auth.collectionName = "users"` | | | |
 | `buildings` | `@request.auth.collectionName = "users"` | `@request.auth.collectionName = "users"` | `@request.auth.collectionName = "users"` | |
 | `probes` | `@request.auth.collectionName = "users" \|\| id = @request.auth.id` | | `id = @request.auth.id` | |
 | `scans` | `@request.auth.collectionName = "users"` | `@request.body.technician = @request.auth.id` | `technician = @request.auth.id` | |
 | `stops`, `devices`, `links`, `findings` | `@request.auth.collectionName = "users"` | `scan.technician = @request.auth.id` | `scan.technician = @request.auth.id` | |
 
 Only the technician who walked a scan can write to it. Test each rule in the dashboard's API preview before relying on it.
+
+`users` keeps PocketBase's own create, update and delete rules; only list and view change, from "only yourself" to "any technician", so the buildings page can show "by j.doe". Other users' emails stay hidden unless their `emailVisibility` is set.
+
+These collections, indexes and rules are created by `backend/pb_migrations/` (see `backend/README.md`).
 
 ## On the phone
 
@@ -194,4 +199,5 @@ Any other error stops the upload, and it's tried again later.
 ## Open questions
 
 - **What `devices_down` and `devices_stale` mean in a walk.** A guess: down = in the building's previous scan, but neither visited nor heard this time; stale = confirmed at a stop more than its CDP holdtime before `finish scan`. Settle this before the phone computes them.
+- **How a probe finds its scan.** "A probe's current scan" above assumes the probe can read `scans`, but the rules only let technicians list them. Either add `|| probe = @request.auth.id` to the scans list/view rule, or have the phone tell the probe directly.
 - **When a running scan becomes `abandoned`.** There's no "abandon" in the walk yet. Possibly: still running after a day with nothing new.
