@@ -7,57 +7,65 @@
 const MINUTE = 60 * 1000;      // milliseconds, the unit Date.now() uses
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
-const now = Date.now();
 
-// Placeholder data until PocketBase is connected. Field names follow the
-// proposed schema, so later only the source of this array changes.
-//   scans:  newest first; an empty list means never scanned
-//   unsent: scans still stored on this phone, not uploaded yet
-const buildings = [
-  {
-    id: 'b1', name: 'Building B', location: 'server room, 2nd floor',
-    scans: [
-      { id: 's13', started: new Date(now - 2 * HOUR), device_count: 14, devices_down: 2, devices_stale: 1, technician: 'j.doe' },
-      { id: 's09', started: new Date(now - 9 * DAY),  device_count: 14, devices_down: 0, devices_stale: 0, technician: 'j.doe' },
-      { id: 's04', started: new Date(now - 30 * DAY), device_count: 13, devices_down: 0, devices_stale: 1, technician: 'm.ito' },
-    ],
-    unsent: 0,
-  },
-  {
-    id: 'b2', name: 'Warehouse 3', location: 'basement B-012, key at reception',
-    scans: [
-      { id: 's12', started: new Date(now - 3 * DAY),  device_count: 9, devices_down: 0, devices_stale: 2, technician: 'a.kovacs' },
-      { id: 's07', started: new Date(now - 20 * DAY), device_count: 9, devices_down: 0, devices_stale: 0, technician: 'a.kovacs' },
-    ],
-    unsent: 1,
-  },
-  {
-    id: 'b3', name: 'Main office', location: '',
-    scans: [
-      { id: 's11', started: new Date(now - 5 * DAY), device_count: 22, devices_down: 0, devices_stale: 0, technician: 'j.doe' },
-    ],
-    unsent: 0,
-  },
-  {
-    id: 'b4', name: 'Library', location: 'ground floor, cabinet behind the desk',
-    scans: [
-      { id: 's10', started: new Date(now - 12 * DAY), device_count: 6, devices_down: 0, devices_stale: 0, technician: 'm.ito' },
-      { id: 's02', started: new Date(now - 60 * DAY), device_count: 6, devices_down: 1, devices_stale: 0, technician: 'm.ito' },
-    ],
-    unsent: 0,
-  },
-  { id: 'b5', name: 'Annex', location: 'east wing, rack 1', scans: [], unsent: 0 },
-  { id: 'b6', name: 'Gym', location: '', scans: [], unsent: 0 },
-];
+// Filled by load() from PocketBase.
+//   buildings: { id, name, location, scans, unsent }
+//     scans:  finished scans, newest first; an empty list means never scanned
+//     unsent: scans still stored on this phone, not uploaded yet
+//   probes: { id, name, last_seen, building, since }
+//     building: the building it is scanning right now ('' = idle)
+//     since:    when that scan started
+let buildings = [];
+let probes = [];
+let unsentNew = 0;   // unsent scans of buildings added on this phone, not on the server yet
 
-// Placeholder probes (the proposed `probes` collection).
-//   last_seen: the last time the probe talked to the server
-//   building:  the building it is scanning right now ('' = idle)
-//   since:     when that scan started
-const probes = [
-  { id: 'p1', name: 'probe-01', last_seen: new Date(now - 12 * 1000), building: 'b3', since: new Date(now - 40 * MINUTE) },
-  { id: 'p2', name: 'probe-02', last_seen: new Date(now - 3 * HOUR),  building: '',   since: null },
-];
+async function load() {
+  // Upload what this phone still has first, so the list includes it.
+  await outbox.flush();
+
+  const [buildingRecords, scanRecords, probeRecords, unsent] = await Promise.all([
+    pb.collection('buildings').getFullList({ fields: 'id,name,location' }),
+    pb.collection('scans').getFullList({
+      filter: 'status != "abandoned"',
+      sort: '-started',
+      expand: 'technician',
+      fields: 'id,building,probe,started,status,device_count,devices_down,devices_stale,expand.technician.name',
+    }),
+    pb.collection('probes').getFullList({ sort: 'name', fields: 'id,name,last_seen' }),
+    outbox.unsentByBuilding(),
+  ]);
+
+  const byId = {};
+  buildings = buildingRecords.map(b => {
+    byId[b.id] = { id: b.id, name: b.name, location: b.location, scans: [], unsent: unsent[b.id] || 0 };
+    delete unsent[b.id];
+    return byId[b.id];
+  });
+  unsentNew = Object.values(unsent).reduce((a, b) => a + b, 0);
+
+  probes = probeRecords.map(p => ({ id: p.id, name: p.name, last_seen: pbDate(p.last_seen) || new Date(0), building: '', since: null }));
+
+  for (const scan of scanRecords) {   // newest first
+    const started = pbDate(scan.started);
+    if (scan.status === 'running') {
+      // A probe's current scan is its newest running one.
+      const probe = probes.find(p => p.id === scan.probe);
+      if (probe && !probe.since) {
+        probe.building = scan.building;
+        probe.since = started;
+      }
+      continue;
+    }
+    byId[scan.building]?.scans.push({
+      id: scan.id,
+      started,
+      device_count: scan.device_count,
+      devices_down: scan.devices_down,
+      devices_stale: scan.devices_stale,
+      technician: scan.expand?.technician?.name || '',
+    });
+  }
+}
 
 // How each status is shown, and its place in the sort order (0 = top).
 const STATUS = {
@@ -190,7 +198,7 @@ function renderRow(b) {
 // The sentence under the heading, e.g. "2 need attention · 1 unsent scan".
 function renderOverview() {
   let attention = 0;
-  let unsent = 0;
+  let unsent = unsentNew;
   for (const b of buildings) {
     if (b.status === 'down' || b.status === 'stale') attention++;
     unsent += b.unsent;
@@ -307,25 +315,34 @@ function applyFilter() {
   add.href = shown === 0 ? 'walk.html?add=' + encodeURIComponent(typed) : 'walk.html?add';
 }
 
-if (buildings.length === 0) {
-  document.getElementById('empty').hidden = false;
-  document.getElementById('filter-block').hidden = true;
-} else {
-  for (const b of buildings) {
-    b.status = statusOf(b.scans[0]);
-    b.live = probes.some(p => isOnline(p) && p.building === b.id);   // an online probe is scanning it
+function render() {
+  if (buildings.length === 0) {
+    document.getElementById('empty').hidden = false;
+    document.getElementById('filter-block').hidden = true;
+  } else {
+    for (const b of buildings) {
+      b.status = statusOf(b.scans[0]);
+      b.live = probes.some(p => isOnline(p) && p.building === b.id);   // an online probe is scanning it
+    }
+
+    // Trouble first (down, stale, never scanned, ok), then A to Z.
+    // Equal ranks subtract to 0, and 0 || x gives x, so ties fall through to the name.
+    buildings.sort((a, b) => STATUS[a.status].rank - STATUS[b.status].rank || a.name.localeCompare(b.name));
+
+    for (const b of buildings) list.append(renderRow(b));
+    renderOverview();
+    filter.addEventListener('input', applyFilter);
   }
 
-  // Trouble first (down, stale, never scanned, ok), then A to Z.
-  // Equal ranks subtract to 0, and 0 || x gives x, so ties fall through to the name.
-  buildings.sort((a, b) => STATUS[a.status].rank - STATUS[b.status].rank || a.name.localeCompare(b.name));
-
-  for (const b of buildings) list.append(renderRow(b));
-  renderOverview();
-  filter.addEventListener('input', applyFilter);
+  renderProbes();
+  renderLog();
 }
-renderProbes();
-renderLog();
+
+requireLogin();
+load().then(render, err => {
+  document.getElementById('overview').textContent = loadError(err);
+  document.getElementById('filter-block').hidden = true;
+});
 
 setInterval(updateTimes, 60 * 1000);
 // Phones pause timers while the screen is off; catch up as soon as the page is visible again.
