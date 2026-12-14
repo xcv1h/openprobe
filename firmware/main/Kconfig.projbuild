@@ -1,0 +1,53 @@
+# SPDX-FileCopyrightText: 2026 Tymofii Zhurida (xcv1h) zhuridatimofii@gmail.com
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# idf.py menuconfig -> openprobe. The values end up in sdkconfig, which is
+# git-ignored: passwords never go into the repository.
+
+menu "openprobe"
+
+    config OPENPROBE_WIFI_SSID
+        string "Wi-Fi network"
+        default ""
+
+    config OPENPROBE_WIFI_PASSWORD
+        string "Wi-Fi password"
+        default ""
+
+    config OPENPROBE_SERVER_URL
+        string "PocketBase URL"
+        default "https://pocketbase.example.ts.net"
+        help
+            Where PocketBase is reachable from the probe's network, without a
+            trailing slash. With Tailscale Funnel: https://<machine>.<tailnet>.ts.net
+
+    config OPENPROBE_PROBE_EMAIL
+        string "Probe login (email of its probes record)"
+        default "probe-01@openprobe.test"
+
+    config OPENPROBE_PROBE_PASSWORD
+        string "Probe password"
+        default ""
+
+    config OPENPROBE_CONSOLE_USERNAME
+        string "Console username (empty if the switch only asks for a password)"
+        default ""
+
+    config OPENPROBE_CONSOLE_PASSWORD
+        string "Console password (sent only if the switch asks)"
+        default ""
+
+    config OPENPROBE_CONSOLE_TX
+        int "Console TX GPIO (to the MAX3232 module's TXD)"
+        default 4
+        help
+            UEXT pin 3 on the ESP32-POE-ISO.
+
+    config OPENPROBE_CONSOLE_RX
+        int "Console RX GPIO (to the MAX3232 module's RXD)"
+        default 36
+        help
+            UEXT pin 4 on the ESP32-POE-ISO. Not GPIO3: that is the USB port's UART.
+
+endmenu
