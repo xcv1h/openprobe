@@ -4,9 +4,9 @@ openprobe's backend is a stock [PocketBase](https://pocketbase.io) (0.23 or late
 
 | file | what it is |
 | --- | --- |
-| `pb_migrations/` | the collections, indexes and API rules from `docs/schema.md`. PocketBase applies them on `serve` and records that it did, so each runs once per instance |
+| `pb_migrations/` | the collections, indexes and API rules from `docs/schema.md`: the schema, then the rules that let the probe write what it reads. PocketBase applies them on `serve` and records that it did, so each runs once per instance |
 | `seed.mjs` | demo data: the buildings, technicians and probes the frontend used to have hard-coded. Development only; refuses to touch an instance that already has buildings |
-| `heartbeat.mjs` | stands in for a probe's check-in until the firmware does it, so a probe shows online and a walk can start |
+| `heartbeat.mjs` | stands in for a probe's check-in when you work on the website without the board, so a probe shows online and a walk can start. The real probe (`firmware/`) does this itself |
 
 ## Run it locally
 
@@ -42,3 +42,14 @@ The migration creates `probes`, `buildings`, `scans`, `stops`, `devices`, `links
 
 - **Technicians** are `users` records. Add them in the dashboard; there is no sign-up page.
 - **Probes** are `probes` records, an auth collection, so each probe logs in with its own email and password and can update only its own `last_seen`.
+
+## Reach it from the probe (Tailscale Funnel)
+
+The probe is on Wi-Fi (a phone hotspot at the demo), not on your tailnet: an ESP32 can't run Tailscale. Funnel publishes PocketBase on a public HTTPS address that the probe and any phone can reach:
+
+```sh
+tailscale funnel --bg 8090
+tailscale funnel status          # shows the https://<machine>.<tailnet>.ts.net address
+```
+
+Put that address in the probe's `menuconfig` (see `firmware/README.md`) and open it on the phone. The certificate is a normal Let's Encrypt one, which the probe checks with ESP-IDF's built-in root certificates. `tailscale funnel reset` stops it.
