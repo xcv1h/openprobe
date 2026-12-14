@@ -46,20 +46,40 @@ const at = ms => new Date(now - ms).toISOString().replace('T', ' ');
 //   stops: device_ids visited, in walk order
 //   heard: [reporter, local_port, neighbor, remote_port] per cable
 const NETWORKS = {
+  // Two hops deep, with every case the map draws: a dual-homed switch (SW-ACCESS-02),
+  // a cable between two switches on the same row, devices only heard (the router,
+  // SW-ACCESS-02, an access point), a finding, and a switch with CDP off (no links).
   'Building B': {
     domain: 'bldb.local',
     devices: [
       ['SW-CORE-01', 'cisco WS-C3850-24T', '16.12.4', '10.0.0.3', 'R S I'],
-      ['SW-ACCESS-01', 'cisco WS-C2960X-24TS-L', '15.2(7)E8', '10.0.0.2', 'S I'],
-      ['SW-ACCESS-02', 'cisco WS-C2960X-48TS-L', '15.2(7)E8', '10.0.0.4', 'S I'],
+      ['SW-DIST-01', 'cisco WS-C2960X-48TS-L', '15.2(7)E8', '10.0.0.11', 'S I'],
+      ['SW-DIST-02', 'cisco WS-C2960X-48TS-L', '15.2(7)E8', '10.0.0.12', 'S I'],
+      ['SW-ACCESS-01', 'cisco WS-C2960X-24TS-L', '15.2(7)E8', '10.0.0.21', 'S I'],
+      ['SW-ACCESS-02', 'cisco WS-C2960X-24TS-L', '15.2(7)E8', '10.0.0.22', 'S I'],
       ['RTR-EDGE-01', 'cisco CISCO1941/K9', '15.7(3)M8', '10.0.0.1', 'R B S I'],
+      ['AP-3F-01', 'cisco AIR-AP2802I-E-K9', '8.10.185.0', '10.0.0.40', 'T I'],
+      ['SW-LAB-01', 'cisco WS-C2960-24TT-L', '15.0(2)SE11', '10.0.0.31', 'S I'],
     ],
-    stops: ['SW-CORE-01', 'SW-ACCESS-01'],
+    stops: ['SW-CORE-01', 'SW-DIST-01', 'SW-DIST-02', 'SW-ACCESS-01', 'SW-LAB-01'],
     heard: [
-      ['SW-CORE-01', 'GigabitEthernet1/0/1', 'SW-ACCESS-01', 'GigabitEthernet1/0/24'],
-      ['SW-CORE-01', 'GigabitEthernet1/0/2', 'SW-ACCESS-02', 'GigabitEthernet1/0/24'],
+      ['SW-CORE-01', 'GigabitEthernet1/0/1', 'SW-DIST-01', 'GigabitEthernet0/1'],
+      ['SW-CORE-01', 'GigabitEthernet1/0/2', 'SW-DIST-02', 'GigabitEthernet0/1'],
       ['SW-CORE-01', 'GigabitEthernet1/0/24', 'RTR-EDGE-01', 'GigabitEthernet0/1'],
-      ['SW-ACCESS-01', 'GigabitEthernet1/0/24', 'SW-CORE-01', 'GigabitEthernet1/0/1'],
+      ['SW-DIST-01', 'GigabitEthernet0/1', 'SW-CORE-01', 'GigabitEthernet1/0/1'],
+      ['SW-DIST-01', 'GigabitEthernet0/2', 'SW-ACCESS-01', 'GigabitEthernet0/1'],
+      ['SW-DIST-01', 'GigabitEthernet0/3', 'SW-ACCESS-02', 'GigabitEthernet0/1'],
+      ['SW-DIST-01', 'GigabitEthernet0/48', 'SW-DIST-02', 'GigabitEthernet0/48'],
+      ['SW-DIST-02', 'GigabitEthernet0/1', 'SW-CORE-01', 'GigabitEthernet1/0/2'],
+      ['SW-DIST-02', 'GigabitEthernet0/3', 'SW-ACCESS-02', 'GigabitEthernet0/2'],
+      ['SW-DIST-02', 'GigabitEthernet0/5', 'AP-3F-01', 'GigabitEthernet0'],
+      ['SW-DIST-02', 'GigabitEthernet0/48', 'SW-DIST-01', 'GigabitEthernet0/48'],
+      ['SW-ACCESS-01', 'GigabitEthernet0/1', 'SW-DIST-01', 'GigabitEthernet0/2'],
+    ],
+    // [the switch at that stop, kind, note]
+    findings: [
+      ['SW-ACCESS-01', 'session_open', 'the console was at a privileged prompt before the probe logged in'],
+      ['SW-LAB-01', 'cdp_off', 'CDP is not enabled on this switch'],
     ],
   },
   'Warehouse 3': {
@@ -141,6 +161,10 @@ async function seedScan(scan, net) {
       scan: scan.id, device: deviceIds[from], local_port,
       neighbor: deviceIds[to], remote_port, native_vlan: 1,
     });
+  }
+
+  for (const [at, kind, note] of net.findings || []) {
+    if (stopIds[at]) await create('findings', { scan: scan.id, stop: stopIds[at], kind, note });
   }
   return known.size;
 }
