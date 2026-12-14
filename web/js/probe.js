@@ -4,7 +4,7 @@
 
 // One probe: whether it's online, and the scan it's bound to. probe.html?id=<probe id>,
 // or the first probe by name when there's no id (the nav's "probe" link).
-// The console below is still a placeholder: the probe doesn't stream it yet.
+// What it is doing comes from probes.state, which the probe sets as it works.
 
 requireLogin();
 
@@ -29,6 +29,17 @@ function addRow(label, ...value) {
   info.append(dt, dd);
   return dd;
 }
+
+// probes.state in words.
+const DOING = {
+  idle: 'nothing: no scan running',
+  waiting: 'waiting for a console cable',
+  login: 'logging in',
+  identified: 'identified the switch',
+  reading: 'reading neighbors',
+  done: 'done with this switch',
+  failed: "couldn't log in to this switch",
+};
 
 let probe = null;
 let scan = null;   // its running scan, if any
@@ -62,6 +73,7 @@ function render() {
     a.textContent = scan.expand?.building?.name || 'running scan';
     addRow('bound scan', a);
   }
+  if (online && probe.state) addRow('doing', DOING[probe.state] || probe.state);
   addRow('last seen', seen ? ago(seen) : 'never');
 }
 

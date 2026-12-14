@@ -355,7 +355,6 @@ input[type="radio"]:focus-visible { outline: var(--border-focus) solid var(--foc
 .via { color: var(--ink-muted); white-space: nowrap; }
 
 /* Stub controls stand in for the probe until it's connected. Delete with them. */
-.stub { margin-top: var(--space-8); border-top: var(--border-hair) solid var(--line); }
 
 /* Motion means "happening now". People who asked for less motion get the word without it. */
 @media (prefers-reduced-motion: reduce) {
