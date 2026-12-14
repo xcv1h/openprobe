@@ -2,7 +2,13 @@
 
 The PocketBase collections behind `web/`, and how a scan gets from the phone into them. Written for PocketBase 0.23 or later (field types and rule syntax as in its dashboard).
 
-The phone is the only writer of scan data. In a basement it has no signal, so it builds the whole scan locally and uploads it when it can: during the walk after each stop if it has signal, and at `finish scan`. The probe only reports its own heartbeat.
+## Who writes what
+
+- **The phone** writes the building (if new) and the scan: it creates the `scans` record at `start scan` and finishes it at `finish scan`.
+- **The probe** writes what it reads, straight to PocketBase over Wi-Fi: at each switch it creates the stop, confirms or creates the switch's device, adds every neighbor and cable, and records findings. It also reports its heartbeat and what it is doing (`probes.state`).
+- The phone follows the probe through PocketBase realtime. The two never talk to each other directly.
+
+Parked for after the midterm: the offline version, where the phone builds the whole scan locally (it has no signal in a basement) and uploads it later. That code is still in `web/js/outbox.js` and the parked part of `web/js/walk.js`; "On the phone" below describes it.
 
 ## Collections
 
@@ -22,8 +28,9 @@ Each probe logs in as itself, so it can update its own heartbeat and nothing els
 | --- | --- | --- |
 | `name` | text, required | `probe-01` |
 | `last_seen` | date | the probe sets it every time it checks in; silent for 2 minutes = offline |
+| `state` | select: `idle`, `waiting`, `login`, `identified`, `reading`, `done`, `failed` | what it is doing right now; the walk screen's steps follow it |
 
-A probe's current scan isn't stored here: it's the `scans` record with this probe and `status = "running"`. That keeps the probe from needing write access to scans.
+A probe's current scan isn't stored here: it's the `scans` record with this probe and `status = "running"`, which the probe looks up every few seconds. That keeps the probe from needing write access to scans.
 
 ### buildings
 
@@ -129,12 +136,17 @@ Empty (no rule) means superusers only: the PocketBase admin panel.
 
 | collection | list / view | create | update | delete |
 | --- | --- | --- | --- | --- |
+| `users` | `@request.auth.collectionName = "users"` | | | |
 | `buildings` | `@request.auth.collectionName = "users"` | `@request.auth.collectionName = "users"` | `@request.auth.collectionName = "users"` | |
 | `probes` | `@request.auth.collectionName = "users" \|\| id = @request.auth.id` | | `id = @request.auth.id` | |
-| `scans` | `@request.auth.collectionName = "users"` | `@request.body.technician = @request.auth.id` | `technician = @request.auth.id` | |
-| `stops`, `devices`, `links`, `findings` | `@request.auth.collectionName = "users"` | `scan.technician = @request.auth.id` | `scan.technician = @request.auth.id` | |
+| `scans` | `@request.auth.collectionName = "users" \|\| probe = @request.auth.id` | `@request.body.technician = @request.auth.id` | `technician = @request.auth.id` | |
+| `stops`, `devices`, `links`, `findings` | `@request.auth.collectionName = "users" \|\| scan.probe = @request.auth.id` | `scan.technician = @request.auth.id \|\| scan.probe = @request.auth.id` | `scan.technician = @request.auth.id \|\| scan.probe = @request.auth.id` | |
 
-Only the technician who walked a scan can write to it. Test each rule in the dashboard's API preview before relying on it.
+Only the technician who walked a scan, and the probe it was walked with, can write to it. A probe sees only its own scans. Test each rule in the dashboard's API preview before relying on it.
+
+`users` keeps PocketBase's own create, update and delete rules; only list and view change, from "only yourself" to "any technician", so the buildings page can show "by j.doe". Other users' emails stay hidden unless their `emailVisibility` is set.
+
+These collections, indexes and rules are created by `backend/pb_migrations/` (see `backend/README.md`).
 
 ## On the phone
 

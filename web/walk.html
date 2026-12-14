@@ -11,6 +11,9 @@ SPDX-License-Identifier: AGPL-3.0-or-later
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>new scan · openprobe</title>
   <link rel="stylesheet" href="css/style.css">
+  <script src="vendor/pocketbase.umd.js" defer></script>
+  <script src="js/pb.js" defer></script>
+  <script src="js/outbox.js" defer></script>
   <script src="js/walk.js" defer></script>
 </head>
 <body>
@@ -19,7 +22,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <nav>
       <a href="buildings.html">buildings</a>
       <a href="probe.html">probe</a>
-      <a href="index.html">log out</a>
+      <a href="login.html?logout">log out</a>
     </nav>
   </header>
 
@@ -59,19 +62,12 @@ SPDX-License-Identifier: AGPL-3.0-or-later
           <!-- walk.js adds one radio per probe -->
         </fieldset>
 
-        <fieldset id="mode">
-          <legend>console password</legend>
-          <label class="choice"><input type="radio" name="mode" value="none"> none</label>
-          <label class="choice"><input type="radio" name="mode" value="one" checked> one for all</label>
-          <label class="choice"><input type="radio" name="mode" value="ask"> ask per switch</label>
-        </fieldset>
-
-        <div id="one-password-field" class="field">
-          <label for="one-password">password for every switch</label>
-          <input id="one-password" type="password" autocomplete="off" required>
-        </div>
+        <!-- The probe keeps the console password in its own settings (menuconfig):
+             it never goes through the phone or the database. -->
+        <p class="help">console password: the probe sends the one in its settings, only if a switch asks for it.</p>
 
         <button class="primary">start scan</button>
+        <p id="setup-message" class="error" role="alert"></p>
       </form>
     </section>
 
@@ -81,12 +77,6 @@ SPDX-License-Identifier: AGPL-3.0-or-later
       <p id="ask" class="ask" aria-live="polite"></p>
       <ol id="steps" class="steps" role="list"></ol>
 
-      <!-- Only in "ask per switch", or after a failed login -->
-      <form id="password-form" class="field" hidden>
-        <label for="switch-password">console password</label>
-        <input id="switch-password" type="password" autocomplete="off" required>
-        <button class="primary">log in</button>
-      </form>
 
       <!-- Where to walk next: only once the stop is done -->
       <div id="next" hidden>
@@ -102,23 +92,11 @@ SPDX-License-Identifier: AGPL-3.0-or-later
         <p id="next-empty">every neighbor has been scanned. finish the scan, or keep going.</p>
       </div>
 
-      <!-- walk.js shows only the buttons that make sense now; "finish scan" is always there -->
+      <!-- "finish scan" is always there; primary once every neighbor is visited -->
       <p class="actions">
-        <button id="retry" type="button"></button>
-        <button id="keep" type="button"></button>
-        <button id="skip" type="button"></button>
         <button id="finish" type="button">finish scan</button>
       </p>
 
-      <!-- Stub only: stands in for the probe. Delete when the probe sends real events. -->
-      <div class="stub">
-        <h2>stub</h2>
-        <p class="help">no probe yet: click through the states, or show a failure or finding.</p>
-        <p class="actions">
-          <button id="next-state" type="button">next state</button>
-        </p>
-        <p id="cases" class="actions"></p>
-      </div>
     </section>
 
     <!-- 3. Summary -->

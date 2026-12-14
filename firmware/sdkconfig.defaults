@@ -1,0 +1,9 @@
+# The ESP32-POE-ISO has 4 MB of flash; Wi-Fi + HTTPS need more than the default 1 MB app slot.
+CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
+CONFIG_PARTITION_TABLE_SINGLE_APP_LARGE=y
+# Root certificates for HTTPS (Tailscale Funnel's certificate is from Let's Encrypt).
+CONFIG_MBEDTLS_CERTIFICATE_BUNDLE=y
+CONFIG_MBEDTLS_CERTIFICATE_BUNDLE_DEFAULT_FULL=y
+# PocketBase answers can carry long headers.
+CONFIG_ESP_HTTP_CLIENT_ENABLE_HTTPS=y
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=16384

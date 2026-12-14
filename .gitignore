@@ -1,1 +1,9 @@
 docs/*.docx
+# a local PocketBase: its binary and database
+backend/pocketbase
+backend/pb_data/
+# firmware build output, and sdkconfig: it holds the Wi-Fi and probe passwords
+firmware/build/
+firmware/sdkconfig
+firmware/sdkconfig.old
+firmware/managed_components/

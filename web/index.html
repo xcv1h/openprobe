@@ -9,28 +9,177 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>openprobe</title>
+  <title>openprobe · map a building's network from its console ports</title>
+  <meta name="description" content="a handheld probe that logs in to each switch's console, reads who it is cabled to, and draws the building's network on your phone.">
   <link rel="stylesheet" href="css/style.css">
+  <script src="vendor/pocketbase.umd.js" defer></script>
+  <script src="js/pb.js" defer></script>
+  <script src="js/landing.js" defer></script>
 </head>
 <body>
-  <main class="login">
-    <h1 class="wordmark">openprobe</h1>
-    <!-- Decoration only: four conductors of a network cable -->
-    <div class="wire" aria-hidden="true"><i class="wo"></i><i class="o"></i><i class="wg"></i><i class="b"></i></div>
+  <header>
+    <a href="./">openprobe</a>
+    <nav>
+      <a href="#how">how it works</a>
+      <a href="#hardware">hardware</a>
+      <!-- landing.js turns this into "buildings" when you're already logged in -->
+      <a id="account" href="login.html">log in</a>
+    </nav>
+  </header>
 
-    <!-- Placeholder: submitting just opens the buildings list.
-         Later: pb.collection('users').authWithPassword(email, password) -->
-    <form action="buildings.html">
-      <label for="email">email</label>
-      <input id="email" type="email">
+  <main class="landing">
+    <!-- 1. What it is, in one sentence, and the one thing to do -->
+    <section class="hero">
+      <h1 class="wordmark">openprobe</h1>
+      <div class="wire" aria-hidden="true"><i class="wo"></i><i class="o"></i><i class="wg"></i><i class="b"></i></div>
+      <p class="hero__say">map a building's network from its console ports.</p>
+      <p class="hero__more">plug the rollover cable into a switch. the probe logs in, reads who the switch is and who it's cabled to, and the map on your phone grows by one. <strong>the console password is all it needs.</strong></p>
+      <p class="actions">
+        <a id="start" class="primary" href="login.html">log in</a>
+        <a href="#how">how it works</a>
+      </p>
+    </section>
 
-      <label for="password">password</label>
-      <input id="password" type="password">
+    <!-- 2. The problem it solves -->
+    <section aria-labelledby="why-title">
+      <h2 id="why-title">the problem</h2>
+      <p>nobody has an up-to-date drawing of how a building's switches are cabled. finding out means walking the building with a laptop, a console cable and a notebook, one switch at a time, and typing the same commands at every one.</p>
+      <p>the tools that do it for you want management access to every switch first, or cost as much as the switches. openprobe needs neither: it reads the same console a technician would.</p>
+    </section>
 
-      <button class="primary">log in</button>
-    </form>
+    <!-- 3. A walk, step by step, with the map building up beside it.
+         landing.js adds class="play" once it scrolls into view; the CSS then shows
+         each stop in turn, once. Under prefers-reduced-motion it's shown finished. -->
+    <section id="how" aria-labelledby="how-title">
+      <h2 id="how-title">how a walk works</h2>
+      <div class="walkthrough">
+        <ol class="howto">
+          <li><b>start a scan</b> on your phone: pick the building and the probe.</li>
+          <li><b>plug the rollover cable</b> into the switch's console port.</li>
+          <li><b>the probe reads it:</b> logs in, asks the switch its name and its CDP neighbors, and uploads them. the map grows by one.</li>
+          <li><b>follow the cable</b> to the next switch the phone tells you about, and plug in again.</li>
+        </ol>
 
-    <p class="pitch">the console password is all it needs.</p>
+        <figure class="demo">
+          <svg id="demo-map" viewBox="0 0 320 210" role="img" aria-labelledby="demo-caption">
+            <!-- stop 1: the core switch, and the three neighbors it reports (heard: brown, dashed) -->
+            <g class="s1">
+              <line x1="160" y1="38" x2="70" y2="98" />
+              <line x1="160" y1="38" x2="160" y2="98" />
+              <line x1="160" y1="38" x2="250" y2="98" />
+              <rect class="confirmed" x="148" y="18" width="24" height="24" />
+              <text x="160" y="56">SW-CORE-01</text>
+              <rect class="heard" x="58" y="88" width="24" height="24" />
+              <circle class="heard" cx="160" cy="100" r="12" />
+              <rect class="heard" x="238" y="88" width="24" height="24" />
+              <text class="heard-text" x="160" y="126">RTR-EDGE-01</text>
+            </g>
+            <!-- stop 2: SW-DIST-01 confirms itself (turns ink) and reports an access switch -->
+            <g class="s2">
+              <line x1="70" y1="112" x2="70" y2="168" />
+              <rect class="confirmed" x="58" y="88" width="24" height="24" />
+              <text x="70" y="126">SW-DIST-01</text>
+              <rect class="heard" x="58" y="166" width="24" height="24" />
+              <text class="heard-text" x="70" y="204">SW-ACC-01</text>
+            </g>
+            <!-- stop 3: SW-DIST-02, which reports an access point (a diamond: not a switch or router) -->
+            <g class="s3">
+              <line x1="250" y1="112" x2="250" y2="166" />
+              <rect class="confirmed" x="238" y="88" width="24" height="24" />
+              <text x="250" y="126">SW-DIST-02</text>
+              <polygon class="heard" points="250,166 262,178 250,190 238,178" />
+              <text class="heard-text" x="250" y="204">AP-3F-01</text>
+            </g>
+          </svg>
+          <figcaption id="demo-caption">three stops: each switch the probe reads turns from brown (heard from a neighbor) to white (read at its own console).</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <!-- 4. Why use it -->
+    <section aria-labelledby="good-title">
+      <h2 id="good-title">why openprobe</h2>
+      <ul class="points" role="list">
+        <li>
+          <h3>the console password is all it needs</h3>
+          <p>no SSH accounts, no management address, no SNMP. a switch with no network config at all still answers on its console.</p>
+        </li>
+        <li>
+          <h3>nothing touches the network</h3>
+          <p>the probe never plugs into a switch port, so port-security and 802.1X never see it.</p>
+        </li>
+        <li>
+          <h3>read-only, and you walk</h3>
+          <p>it runs show commands and nothing else. it never changes a switch, and it never jumps from one switch to the next on its own.</p>
+        </li>
+        <li>
+          <h3>live on every phone</h3>
+          <p>each stop is on the map seconds after the probe reads it, for everyone on the team, with every device, port and address in the table under it.</p>
+        </li>
+        <li>
+          <h3>findings, not only cables</h3>
+          <p>a console someone left logged in, a switch with CDP switched off: recorded at the stop where the probe noticed.</p>
+        </li>
+        <li>
+          <h3>build it yourself</h3>
+          <p>an Olimex board, a MAX3232 module and a rollover cable you order yourself. the code is free software.</p>
+        </li>
+      </ul>
+    </section>
+
+    <!-- 5. The hardware: a wiring diagram, and a photo when there is one -->
+    <section id="hardware" aria-labelledby="hardware-title">
+      <h2 id="hardware-title">the hardware</h2>
+      <figure class="chain">
+        <!-- Too wide to shrink onto a phone and stay readable: it scrolls sideways in its own box -->
+        <div class="scroll" tabindex="0" role="region" aria-label="wiring diagram">
+        <svg viewBox="0 0 640 90" role="img" aria-labelledby="chain-caption">
+          <g class="box"><rect x="2" y="20" width="130" height="50" /><text x="67" y="42">ESP32-POE-ISO</text><text class="small" x="67" y="58">Wi-Fi, the brains</text></g>
+          <line x1="132" y1="45" x2="170" y2="45" /><text class="small" x="151" y="36">UART</text>
+          <g class="box"><rect x="170" y="20" width="120" height="50" /><text x="230" y="42">MAX3232</text><text class="small" x="230" y="58">3.3 V to RS-232</text></g>
+          <line x1="290" y1="45" x2="330" y2="45" /><text class="small" x="310" y="36">DB9</text>
+          <g class="box"><rect x="330" y="20" width="120" height="50" /><text x="390" y="42">null-modem</text><text class="small" x="390" y="58">pins 2 and 3 crossed</text></g>
+          <line class="console" x1="450" y1="45" x2="500" y2="45" /><text class="small" x="475" y="36">rollover</text>
+          <g class="box"><rect x="500" y="20" width="136" height="50" /><text x="568" y="42">switch</text><text class="small" x="568" y="58">console port</text></g>
+        </svg>
+        </div>
+        <figcaption id="chain-caption">from the probe to the switch: the ESP32 talks serial, the MAX3232 turns it into RS-232, the rollover cable goes into the console port.</figcaption>
+      </figure>
+
+      <!-- Shown only when the photo exists: landing.js hides the figure if it doesn't load -->
+      <figure class="photo media">
+        <img src="media/probe.jpg" alt="the probe: an Olimex ESP32-POE-ISO board wired to a MAX3232 module and a DB9 connector" loading="lazy" width="1200" height="800">
+        <figcaption>the probe on the bench.</figcaption>
+      </figure>
+
+      <table class="parts">
+        <thead><tr><th>part</th><th>what it does</th></tr></thead>
+        <tbody>
+          <tr><td>Olimex ESP32-POE-ISO</td><td>Wi-Fi and the firmware; PoE or USB power, isolated from the Ethernet side</td></tr>
+          <tr><td>MAX3232 module</td><td>turns the ESP32's 3.3 V serial into the RS-232 a console speaks</td></tr>
+          <tr><td>DB9 null-modem</td><td>crosses transmit and receive between the module and the cable</td></tr>
+          <tr><td>rollover cable</td><td>DB9 to RJ45, the blue Cisco console cable</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- 6. A walk on video. Hidden by landing.js until media/walk.mp4 exists. -->
+    <section class="media" aria-labelledby="video-title">
+      <h2 id="video-title">a walk, recorded</h2>
+      <video controls preload="metadata" playsinline width="1280" height="720">
+        <source src="media/walk.mp4" type="video/mp4">
+      </video>
+    </section>
+
+    <!-- 7. The way in -->
+    <section class="end">
+      <p class="hero__say">walk your first building.</p>
+      <p class="actions"><a class="primary" href="login.html">log in</a></p>
+    </section>
   </main>
+
+  <footer class="foot">
+    <p>openprobe · firmware GPL-3.0, website AGPL-3.0 · <a href="https://github.com/xcv1h/openprobe">source</a></p>
+  </footer>
 </body>
 </html>
