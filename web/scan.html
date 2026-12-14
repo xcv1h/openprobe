@@ -12,7 +12,9 @@ SPDX-License-Identifier: AGPL-3.0-or-later
   <title>scan · openprobe</title>
   <link rel="stylesheet" href="css/style.css">
   <script src="vendor/pocketbase.umd.js" defer></script>
+  <script src="vendor/cytoscape.min.js" defer></script>
   <script src="js/pb.js" defer></script>
+  <script src="js/map.js" defer></script>
   <script src="js/scan.js" defer></script>
 </head>
 <body>
@@ -30,9 +32,17 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <!-- "● live" while the scan runs, else when it finished and who walked it (scan.js) -->
     <p id="scan-status" class="status"></p>
 
+    <!-- TopologyMap (map.js): every device and cable, rows by hops from stop 1.
+         A canvas, so it gets role="img" and a label; the table below is the same data
+         for screen readers and keyboards. Hidden until the scan has a device. -->
+    <div id="map-block" class="map-block" hidden>
+      <div id="map" class="map" role="img" aria-label="topology"></div>
+      <p class="actions map-actions"><button id="fit" type="button">fit</button></p>
+    </div>
+
     <!-- One row per record in `devices` where scan = this scan, sorted by stop, then name.
          A device only heard from a neighbour has no stop yet: class="heard", sorted last.
-         Filled in by scan.js. -->
+         Filled in by scan.js. A tap on a row selects that device on the map, and back. -->
     <!-- tabindex and a label so keyboard users can focus the table and scroll it sideways -->
     <div class="scroll" tabindex="0" role="region" aria-label="devices">
       <table>

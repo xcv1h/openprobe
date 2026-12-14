@@ -172,6 +172,14 @@ th { font-weight: normal; color: var(--ink-muted); }
 .heard td { color: var(--wire-brown); }
 .heard td.stop { color: var(--ink-muted); }   /* "not yet" */
 
+/* TopologyMap (map.js). No box around it: a hairline under it, like every row. */
+.map-block { margin-top: var(--space-4); border-bottom: var(--border-hair) solid var(--line); }
+.map { height: min(60vh, 32rem); touch-action: none; }   /* the map pans and zooms itself */
+.map-actions { justify-content: flex-end; margin: 0 0 var(--space-3); }
+/* The device picked on the map (or tapped here). Rows are tappable. */
+tbody tr { cursor: pointer; }
+tr.selected td { background: var(--surface-raised); }
+
 /* Label | value lists: fixed label width, so every list lines up the same */
 dl { display: grid; grid-template-columns: 10ch 1fr; gap: 4px 1ch; margin: 24px 0 0; }
 dt { color: var(--ink-muted); }

@@ -2,8 +2,8 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-// One scan: every device it knows about, as a table. scan.html?id=<scan id>
-// While the scan is running, the table follows it live.
+// One scan: every device it knows about, as a map and a table. scan.html?id=<scan id>
+// While the scan is running, both follow it live as the probe uploads.
 
 requireLogin();
 
@@ -48,10 +48,26 @@ function renderStatus(scan) {
   status.textContent = (scan.status === 'abandoned' ? 'abandoned ' : 'finished ') + ago(when) + (who ? ' by ' + who : '');
 }
 
+// The map, and the table row that goes with the device picked on it.
+const mapBlock = document.getElementById('map-block');
+topology.create(document.getElementById('map'), id => selectRow(id, true));
+document.getElementById('fit').addEventListener('click', () => topology.fit());
+
+let selectedId = null;
+function selectRow(id, fromMap) {
+  selectedId = id;
+  for (const tr of tbody.children) tr.classList.toggle('selected', tr.dataset.id === id);
+  const row = id && tbody.querySelector(`tr[data-id="${CSS.escape(id)}"]`);
+  if (row && fromMap) row.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+
 async function renderDevices() {
-  const [devices, links] = await Promise.all([
-    pb.collection('devices').getFullList({ filter: pb.filter('scan = {:id}', { id: scanId }), expand: 'stop' }),
-    pb.collection('links').getFullList({ filter: pb.filter('scan = {:id}', { id: scanId }), sort: 'created' }),
+  const filter = pb.filter('scan = {:id}', { id: scanId });
+  const [devices, links, findings, stops] = await Promise.all([
+    pb.collection('devices').getFullList({ filter, expand: 'stop' }),
+    pb.collection('links').getFullList({ filter, sort: 'created' }),
+    pb.collection('findings').getFullList({ filter }),
+    pb.collection('stops').getFullList({ filter }),
   ]);
 
   // DeviceTable's port and vlan come from the link a device was heard on:
@@ -65,6 +81,8 @@ async function renderDevices() {
 
   tbody.replaceChildren(...devices.map(d => {
     const tr = document.createElement('tr');
+    tr.dataset.id = d.id;
+    tr.classList.toggle('selected', d.id === selectedId);
     const link = heardOn[d.id];
     const stop = d.expand?.stop;
     if (!stop) tr.className = 'heard';
@@ -80,7 +98,20 @@ async function renderDevices() {
     return tr;
   }));
   message.textContent = devices.length === 0 ? 'no devices in this scan yet.' : '';
+
+  // Shown before it's drawn: Cytoscape needs a visible box to measure.
+  mapBlock.hidden = devices.length === 0;
+  if (devices.length > 0) topology.update({ devices, links, findings, stops });
 }
+
+// A tap on a row selects that device on the map too; a second tap clears it.
+tbody.addEventListener('click', event => {
+  const tr = event.target.closest('tr');
+  if (!tr) return;
+  const id = tr.dataset.id === selectedId ? null : tr.dataset.id;
+  selectRow(id, false);
+  topology.select(id);
+});
 
 async function load() {
   if (!scanId) {
@@ -104,6 +135,8 @@ async function load() {
     const filter = pb.filter('scan = {:id}', { id: scanId });
     await pb.collection('devices').subscribe('*', redraw, { filter });
     await pb.collection('links').subscribe('*', redraw, { filter });
+    await pb.collection('findings').subscribe('*', redraw, { filter });
+    await pb.collection('stops').subscribe('*', redraw, { filter });
     await pb.collection('scans').subscribe(scanId, e => renderStatus({ ...e.record, expand: scan.expand }));
   }
 }
