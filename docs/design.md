@@ -147,7 +147,10 @@ openprobe keeps the WAYSOD core — `ground`, `ink`, `signal` — and stays quie
 #### States and motion
 
 - Focus: a `border-focus` solid `focus` outline, 2px offset, on everything you can tab to. Inputs show focus by turning their underline `ink`.
-- Motion means "happening now" and nothing else: the live ● pulses on a 2s cycle, and a row's ▸ turns as it opens. Under `prefers-reduced-motion` both stop and the word stays.
+- Motion has two jobs and no others.
+  1. **Something is happening now.** It loops for as long as it is true: the live ● pulses on a 2s cycle, a step in progress pulses. Nothing else loops.
+  2. **Something just changed, or you just touched it.** It plays once, in 400ms or less, and ends: a device joining the map, a heard device turning confirmed, the map settling after a change, a row's ▸ turning as it opens, a selection lighting up.
+- Never motion for decoration: no idle drifting, no looping glows, nothing moving on page load beyond fitting the map. Under `prefers-reduced-motion` loops stop and changes happen at once; the words stay.
 
 ### The scan walk
 
@@ -314,6 +317,20 @@ NextStops tells the technician where to walk next: the neighbors this stop heard
 The consumer provides the unvisited neighbors with the local port they were heard on.
 
 Don't: colour these second-hand (everything here is second-hand; the heading says so), or link a row to anything but its details.
+
+### TopologyMap
+
+TopologyMap answers "how is it cabled?" above the DeviceTable on a scan: every device and cable the scan knows about, drawn with Cytoscape.js (`web/js/map.js`).
+
+- Layered from the first stop: row 0 is the switch at stop 1, each row below one more hop. A switch with CDP off has no cables and sits on its own.
+- Shape by CDP capability: switch (`S`, even with `R`) a square, router (`R` only) a circle, anything else a diamond. The name under it, then `stop 2` or `not yet`.
+- Confirmed by a stop: `ink` outline and text. Only heard: `wire-brown`, dashed. A finding at its stop: `wire-orange` outline and ◆ before the name.
+- Cables are `line-strong` hairlines; a cable reported from both ends is one line. Ports (`Gi1/0/24`, `ink-muted`) at each end, only once zoomed in enough to read them. They are shortened the way IOS shortens them, because the map has no room; the DeviceTable keeps them as printed. A cable between two devices on the same row bows above it, so it never seems to run through the device between them.
+- A tap on a device lights it and its cables (`ink`), dims the rest to 30%, and selects its row in the table (`surface-raised`); a tap on a row does the same on the map; empty space clears it. A `fit` button resets the view.
+- While the scan runs it grows live: new devices fade in beside the one that heard them and slide into place; a heard device fades from brown to ink when a stop confirms it (motion rule 2).
+- No box: a `line` hairline under it. Height `min(60vh, 32rem)`. A canvas, so `role="img"` with a label ("topology: 8 devices, 8 cables"); the DeviceTable is the same data for screen readers and keyboards.
+
+Don't: colour a cable by status, animate it while nothing changes, or draw it without the table under it.
 
 ### DeviceTable
 
