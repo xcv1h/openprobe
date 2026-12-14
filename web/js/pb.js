@@ -20,7 +20,7 @@ pb.autoCancellation(false);
 function requireLogin() {
   const record = pb.authStore.record;
   if (!pb.authStore.isValid || !record || record.collectionName !== 'users') {
-    location.replace('./');
+    location.replace('login.html');
     throw new Error('not logged in');   // stop the page's script here
   }
   return record;

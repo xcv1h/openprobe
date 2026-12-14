@@ -2,15 +2,14 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-// Login page. The nav's "log out" links here with ?logout ("./?logout": PocketBase
-// redirects index.html to ./ and would drop the query).
+// Login page. The nav's "log out" links here with ?logout.
 
 const form = document.getElementById('login');
 const message = document.getElementById('login-message');
 
 if (new URLSearchParams(location.search).has('logout')) {
   pb.authStore.clear();
-  history.replaceState(null, '', './');   // so a reload doesn't log out again
+  history.replaceState(null, '', 'login.html');   // so a reload doesn't log out again
 } else if (pb.authStore.isValid && pb.authStore.record?.collectionName === 'users') {
   location.replace('buildings.html');   // already logged in
 }

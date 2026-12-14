@@ -1,0 +1,40 @@
+<!--
+SPDX-FileCopyrightText: 2026 Tymofii Zhurida (xcv1h) zhuridatimofii@gmail.com
+
+SPDX-License-Identifier: AGPL-3.0-or-later
+-->
+
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>log in · openprobe</title>
+  <link rel="stylesheet" href="css/style.css">
+  <script src="vendor/pocketbase.umd.js" defer></script>
+  <script src="js/pb.js" defer></script>
+  <script src="js/login.js" defer></script>
+</head>
+<body>
+  <main class="login">
+    <!-- The wordmark goes back to the landing page -->
+    <h1 class="wordmark"><a href="./">openprobe</a></h1>
+    <!-- Decoration only: four conductors of a network cable -->
+    <div class="wire" aria-hidden="true"><i class="wo"></i><i class="o"></i><i class="wg"></i><i class="b"></i></div>
+
+    <!-- login.js logs in with pb.collection('users').authWithPassword() -->
+    <form id="login">
+      <label for="email">email</label>
+      <input id="email" name="email" type="email" autocomplete="username" required>
+
+      <label for="password">password</label>
+      <input id="password" name="password" type="password" autocomplete="current-password" required>
+
+      <button class="primary">log in</button>
+      <p id="login-message" class="error" role="alert"></p>
+    </form>
+
+    <p class="pitch">technicians only. accounts are made by whoever runs your openprobe server.</p>
+  </main>
+</body>
+</html>
