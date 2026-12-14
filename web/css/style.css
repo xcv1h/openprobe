@@ -210,8 +210,72 @@ dd { margin: 0; overflow-wrap: anywhere; }   /* a long address wraps instead of 
 .login { max-width: 24rem; padding-top: 20vh; }
 .wordmark { font: 800 2rem/1.2 var(--font-display); }
 .pitch { color: var(--ink-muted); margin-top: var(--space-6); }
+.wordmark a { color: inherit; text-decoration: none; }
 
-/* The wire rule: four conductors in T568B order. Only under the login wordmark. */
+/* ---- Landing page (index.html) ----
+   One column, like every page. Sections are separated by space and a hairline. */
+.landing { max-width: 64rem; }
+.landing section { padding: var(--space-8) 0; border-bottom: var(--border-hair) solid var(--line); }
+.landing section:last-child { border-bottom: 0; }
+.landing p { max-width: 60ch; }
+.landing h3 { font-size: 1rem; margin: 0 0 var(--space-1); }
+
+.hero { padding-top: 12vh !important; }
+.hero .wordmark { font-size: clamp(2.5rem, 10vw, 5rem); margin: 0 0 var(--space-3); }
+.hero .wire { width: min(48ch, 100%); }
+.hero__say { font: 700 clamp(1.4rem, 4.5vw, 2.2rem)/1.3 var(--font-display); max-width: 24ch; margin: 0; }
+.hero__more { color: var(--ink-muted); margin-top: var(--space-4); }
+.hero__more strong { color: var(--ink); font-weight: 700; }
+
+/* How a walk works: the steps, and the demo map beside them from 48rem */
+.walkthrough { display: grid; gap: var(--space-6); align-items: center; }
+.howto { margin: 0; padding-left: 3ch; }
+.howto li { padding: var(--space-2) 0; }
+.howto b { color: var(--ink); }
+.demo, .chain, .photo { margin: 0; }
+.demo svg { width: 100%; max-width: 30rem; display: block; }
+figcaption { color: var(--ink-muted); font-size: 0.875rem; margin-top: var(--space-2); max-width: 60ch; }
+
+/* The demo map: the same marks as the real one (map.js) */
+.demo line, .chain line { stroke: var(--line-strong); stroke-width: 1.5; }
+.demo rect, .demo circle, .demo polygon { fill: var(--ground); stroke-width: 2; }
+.demo .confirmed { stroke: var(--ink); }
+.demo .heard { stroke: var(--wire-brown); stroke-dasharray: 4 3; }
+.demo text, .chain text { fill: var(--ink); font: 9px var(--font-mono); text-anchor: middle; }
+.demo .heard-text { fill: var(--wire-brown); }
+
+/* Played once when scrolled into view (landing.js). Stop 1, then 2, then 3. */
+@keyframes appear { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.demo .ready .s1, .demo .ready .s2, .demo .ready .s3 { opacity: 0; }
+.demo .ready.play .s1 { animation: appear 0.4s ease-out 0.2s forwards; }
+.demo .ready.play .s2 { animation: appear 0.4s ease-out 1.4s forwards; }
+.demo .ready.play .s3 { animation: appear 0.4s ease-out 2.6s forwards; }
+
+/* Why openprobe: two columns of points from 48rem */
+.points { display: grid; gap: var(--space-6); padding: 0; margin: var(--space-4) 0 0; list-style: none; }
+.points p { color: var(--ink-muted); margin: 0; }
+
+/* The hardware chain */
+.chain svg { width: 100%; min-width: 40rem; display: block; }
+.chain rect { fill: var(--ground); stroke: var(--ink); stroke-width: 1.5; }
+.chain .small { fill: var(--ink-muted); font-size: 8px; }
+.chain .console { stroke: var(--console); stroke-width: 3; }   /* the rollover cable: console blue */
+.photo { margin-top: var(--space-6); }
+.photo img, .media video { width: 100%; height: auto; display: block; background: var(--well); }
+.parts { margin-top: var(--space-6); width: 100%; }
+.parts td { white-space: normal; }   /* the descriptions wrap on a phone; the page never scrolls sideways */
+.parts th, .parts td { padding-right: var(--space-3); }
+
+.end { text-align: left; }
+.foot { color: var(--ink-muted); font-size: 0.875rem; padding: var(--space-6) var(--space-4); border-top: var(--border-hair) solid var(--line); }
+
+@media (min-width: 48rem) {
+  .walkthrough { grid-template-columns: 1fr 1fr; }
+  .points { grid-template-columns: 1fr 1fr; column-gap: var(--space-8); }
+  .foot { padding: var(--space-6) var(--space-8); }
+}
+
+/* The wire rule: four conductors in T568B order. Only under the wordmark (landing, login). */
 .wire { display: grid; gap: 2px; width: 24ch; max-width: 100%; margin-bottom: var(--space-8); }
 .wire i { display: block; height: var(--border-wire); border-radius: var(--radius-pill); }
 .wire .wo { background: repeating-linear-gradient(90deg, var(--wire-orange) 0 12px, var(--wire-white) 12px 20px); }
@@ -367,5 +431,6 @@ input[type="radio"]:focus-visible { outline: var(--border-focus) solid var(--foc
 /* Motion means "happening now". People who asked for less motion get the word without it. */
 @media (prefers-reduced-motion: reduce) {
   .marker { transition: none; }
+  .demo .s1, .demo .s2, .demo .s3 { animation: none !important; opacity: 1 !important; }
   .pulse { animation: none; }
 }

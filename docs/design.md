@@ -99,7 +99,7 @@ openprobe keeps the WAYSOD core — `ground`, `ink`, `signal` — and stays quie
 ### Content fundamentals
 
 - The name is **openprobe**, always lowercase. No logo exists: set the name in `wordmark`, never draw a mark.
-- The pitch, and the first thing a technician should understand: **the console password is all it needs.** Say it on the login page and nowhere else: it's a pitch for someone deciding to use openprobe, not something a technician needs to read again at every scan. Don't mention Ethernet unless the technician turns it on.
+- The pitch, and the first thing a technician should understand: **the console password is all it needs.** Say it on the landing page (`index.html`) and nowhere else: it's a pitch for someone deciding to use openprobe, not something a technician needs to read again at every scan. The login page (`login.html`) just logs in. Don't mention Ethernet unless the technician turns it on.
 - Voice: terse, literal, operator to operator. Say what happened: "3 neighbors", "SW-ACCESS-01.lab.local" — not "we found some devices!".
 - An instruction is one sentence, second person, verb first: "plug the rollover cable into the switch's console port." No "please", no "we".
 - Everything is lowercase except what a device prints, which stays exactly as printed: `SW-ACCESS-01`, `GigabitEthernet1/0/24`, `WS-C2960X-24TS-L`.
@@ -151,6 +151,20 @@ openprobe keeps the WAYSOD core — `ground`, `ink`, `signal` — and stays quie
   1. **Something is happening now.** It loops for as long as it is true: the live ● pulses on a 2s cycle, a step in progress pulses. Nothing else loops.
   2. **Something just changed, or you just touched it.** It plays once, in 400ms or less, and ends: a device joining the map, a heard device turning confirmed, the map settling after a change, a row's ▸ turning as it opens, a selection lighting up.
 - Never motion for decoration: no idle drifting, no looping glows, nothing moving on page load beyond fitting the map. Under `prefers-reduced-motion` loops stop and changes happen at once; the words stay.
+
+### The landing page
+
+`index.html` is for someone deciding whether to use openprobe; everything behind `log in` is for technicians at work. Same tokens, same one mono, same lines-not-boxes, just more air: sections separated by space and a `line` hairline.
+
+1. **hero**: the wordmark big, the WireRule under it, one sentence ("map a building's network from its console ports."), the pitch, and `log in` as the primary.
+2. **the problem**: two short paragraphs.
+3. **how a walk works**: four numbered steps beside a small drawing of a map growing stop by stop. It plays once, when it scrolls into view (motion rule 2); with reduced motion it's shown finished.
+4. **why openprobe**: six points, a bold line and a sentence each, two columns from 48rem.
+5. **the hardware**: the wiring chain (the rollover cable in `console` blue), a photo, the parts table.
+6. **a walk, recorded**: a screen recording of a walk.
+7. a last `log in`.
+
+The photo and video are files added by hand (`web/media/probe.jpg`, `web/media/walk.mp4`); until they exist their blocks are hidden, never shown broken.
 
 ### The scan walk
 
