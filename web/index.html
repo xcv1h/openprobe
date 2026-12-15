@@ -106,7 +106,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
         </li>
         <li>
           <h3>nothing touches the network</h3>
-          <p>the probe never plugs into a switch port, so port-security and 802.1X never see it.</p>
+          <p>on a walk the probe only uses the console port. its Ethernet jack stays unplugged, so port-security and 802.1X never see it.</p>
         </li>
         <li>
           <h3>read-only, and you walk</h3>
@@ -161,6 +161,13 @@ SPDX-License-Identifier: AGPL-3.0-or-later
           <tr><td>rollover cable</td><td>DB9 to RJ45, the blue Cisco console cable</td></tr>
         </tbody>
       </table>
+    </section>
+
+    <!-- 5b. The Ethernet jack on the case, so nobody reads it as a contradiction of "nothing touches the network" -->
+    <section aria-labelledby="more-title">
+      <h2 id="more-title">one more thing</h2>
+      <p>yes, the case has an Ethernet jack. it's the Olimex board's own PoE port, and on a walk it stays unplugged: every stop is console-only.</p>
+      <p>it's there so the probe can also be an out-of-band console crash-cart. plug it into a PoE port and it runs from the cable, with no powerbank to charge or forget.</p>
     </section>
 
     <!-- 6. A walk on video. Hidden by landing.js until media/walk.mp4 exists. -->
