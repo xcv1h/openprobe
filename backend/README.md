@@ -48,8 +48,8 @@ The migration creates `probes`, `buildings`, `scans`, `stops`, `devices`, `links
 The probe is on Wi-Fi (a phone hotspot at the demo), not on your tailnet: an ESP32 can't run Tailscale. Funnel publishes PocketBase on a public HTTPS address that the probe and any phone can reach:
 
 ```sh
-tailscale funnel --bg 8090
+tailscale funnel --bg 8080      # the port PocketBase listens on (check with: ss -tlnp)
 tailscale funnel status          # shows the https://<machine>.<tailnet>.ts.net address
 ```
 
-Put that address in the probe's `menuconfig` (see `firmware/README.md`) and open it on the phone. The certificate is a normal Let's Encrypt one, which the probe checks with ESP-IDF's built-in root certificates. `tailscale funnel reset` stops it.
+The public address has no port (it's 443). Put that address in the probe's `menuconfig` (see `firmware/README.md`) and open it on the phone. The certificate is a normal Let's Encrypt one, which the probe checks with ESP-IDF's built-in root certificates. `tailscale funnel reset` stops it.
