@@ -365,6 +365,40 @@ async function init() {
     none.textContent = 'no probes yet. add one in the PocketBase dashboard, under probes.';
     document.getElementById('probes').append(none);
   }
+
+  await resume();
+}
+
+// A walk this phone started and never finished (the page was reloaded, the phone slept,
+// the tab was closed) picks up where it was, instead of the setup form starting a second
+// scan while the probe keeps writing to the first.
+async function resume() {
+  const mine = (await outbox.all())
+    .filter(s => s.status === 'running' && s.technician === me.id)
+    .sort((a, b) => b.started.localeCompare(a.started));
+  if (mine.length === 0) return;
+  scan = mine[0];
+  walk.probe = scan.probe;
+  walk.isNew = !!scan.building.isNew;
+  walk.building = walk.isNew ? scan.building.name : buildings.find(b => b.id === scan.building.id)?.name || '';
+  walk.where = walk.isNew ? scan.building.location || '' : '';
+  const probe = await pb.collection('probes').getOne(scan.probe, { fields: 'state' }).catch(() => null);
+  walk.state = probe?.state || 'waiting';
+  show('stop');
+  renderStop();
+  follow();
+}
+
+// Starting a new walk ends any older one of this phone's that's still running,
+// so a probe is only ever bound to one scan (it reads the newest running one).
+async function abandonOlder() {
+  for (const old of await outbox.all()) {
+    if (old.status !== 'running' || old.technician !== me.id) continue;
+    old.status = 'abandoned';
+    old.finished = new Date().toISOString();
+    await outbox.save(old);
+    outbox.upload(old).catch(err => console.warn('could not mark scan', old.id, 'abandoned yet:', err));
+  }
 }
 
 init().catch(err => {
@@ -373,7 +407,7 @@ init().catch(err => {
   setupForm.querySelector('button.primary').disabled = true;
 });
 
-setupForm.addEventListener('submit', event => {
+setupForm.addEventListener('submit', async event => {
   event.preventDefault();   // the walk carries on on this page
   const chosen = chosenBuilding();
   if (!chosen) {
@@ -387,6 +421,7 @@ setupForm.addEventListener('submit', event => {
   walk.isNew = chosen.value === 'new';
   walk.where = walk.isNew ? document.getElementById('where').value.trim() : '';
   walk.probe = setupForm.elements.probe.value;
+  await abandonOlder();
   // A new building goes up together with the scan, first, so this works offline too.
   scan = {
     id: outbox.newId(),
