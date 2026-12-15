@@ -21,6 +21,7 @@
 #include "cdp.h"
 #include "console.h"
 #include "esp_log.h"
+#include "esp_task_wdt.h"
 #include "esp_netif_sntp.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
@@ -123,6 +124,15 @@ static bool run_stop(PocketBase& pb, const std::string& scan) {
 }
 
 extern "C" void app_main() {
+    // A new HTTPS connection keeps a core busy with the TLS handshake for a few seconds, past
+    // the task watchdog's default 5 s: it then prints a backtrace (a warning; nothing resets).
+    // The connection is kept open afterwards (pb.cpp), so this is rare; 15 s covers it.
+    esp_task_wdt_config_t wdt = {};
+    wdt.timeout_ms = 15000;
+    wdt.idle_core_mask = (1 << portNUM_PROCESSORS) - 1;
+    wdt.trigger_panic = false;
+    esp_task_wdt_reconfigure(&wdt);
+
     // The UART first, so the console line idles high from the start.
     console.begin(CONFIG_OPENPROBE_CONSOLE_TX, CONFIG_OPENPROBE_CONSOLE_RX);
 

@@ -10,11 +10,16 @@
 
 #include <string>
 
+#include "esp_http_client.h"
+
 #include "cdp.h"
 
 class PocketBase {
 public:
     explicit PocketBase(std::string base_url) : base_(std::move(base_url)) {}
+    ~PocketBase() { if (client_) esp_http_client_cleanup(client_); }
+    PocketBase(const PocketBase&) = delete;
+    PocketBase& operator=(const PocketBase&) = delete;
 
     // POST /api/collections/probes/auth-with-password. Keeps the token for every later call.
     bool login(const std::string& email, const std::string& password);
@@ -43,6 +48,8 @@ public:
 private:
     // One HTTP request. Returns the status code (0 = no answer) and the body in *response.
     int request(const char* method, const std::string& path, const std::string& body, std::string* response);
+    // One try of it on the open connection (opened first if there is none).
+    int send(const char* method, const std::string& path, const std::string& body, std::string* response);
 
     // The id and stop of the devices record with this device_id in the scan. False if there is none.
     bool find_device(const std::string& scan_id, const std::string& device_id, std::string* id, std::string* stop);
@@ -50,6 +57,7 @@ private:
     std::string base_;
     std::string token_;
     std::string probe_id_;
+    esp_http_client_handle_t client_ = nullptr;   // the open connection, kept between requests
 };
 
 // 15 random characters from a-z0-9: the shape PocketBase gives its own ids (schema.md, "Ids").

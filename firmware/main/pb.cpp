@@ -120,41 +120,64 @@ std::string new_id() {
 
 // ---- HTTP -------------------------------------------------------------------
 
+// One HTTPS connection, kept open from one request to the next. Setting one up (the TLS
+// handshake: checking Let's Encrypt's signatures, agreeing on a key) costs the ESP32 several
+// seconds of CPU; a request on a connection that's already open costs milliseconds.
 int PocketBase::request(const char* method, const std::string& path, const std::string& body, std::string* response) {
+    bool reused = client_ != nullptr;
+    int status = send(method, path, body, response);
+    // No answer on a reused connection: the server most likely closed it while it sat idle.
+    // Drop it and send once more on a fresh one.
+    if (status == 0 && reused) {
+        ESP_LOGI(TAG, "connection closed by the server, opening a new one");
+        status = send(method, path, body, response);
+    }
+    if (!ok(status)) ESP_LOGW(TAG, "%s %s -> %d %s", method, path.c_str(), status, response->c_str());
+    return status;
+}
+
+int PocketBase::send(const char* method, const std::string& path, const std::string& body, std::string* response) {
     std::string url = base_ + path;
+    response->clear();
 
-    esp_http_client_config_t config = {};
-    config.url = url.c_str();
-    config.timeout_ms = 10000;
-    // HTTPS (Tailscale Funnel): check the server's certificate against the
-    // root certificates built into ESP-IDF. Ignored for plain http://.
-    config.crt_bundle_attach = esp_crt_bundle_attach;
-
-    esp_http_client_handle_t client = esp_http_client_init(&config);
-    if (!client) return 0;
+    if (!client_) {
+        esp_http_client_config_t config = {};
+        config.url = url.c_str();
+        config.timeout_ms = 10000;
+        // HTTPS (Tailscale Funnel): check the server's certificate against the
+        // root certificates built into ESP-IDF. Ignored for plain http://.
+        config.crt_bundle_attach = esp_crt_bundle_attach;
+        config.keep_alive_enable = true;
+        client_ = esp_http_client_init(&config);
+        if (!client_) return 0;
+    } else {
+        esp_http_client_set_url(client_, url.c_str());
+    }
 
     esp_http_client_method_t m = HTTP_METHOD_GET;
     if (std::string(method) == "POST") m = HTTP_METHOD_POST;
     else if (std::string(method) == "PATCH") m = HTTP_METHOD_PATCH;
-    esp_http_client_set_method(client, m);
-    esp_http_client_set_header(client, "Content-Type", "application/json");
-    if (!token_.empty()) esp_http_client_set_header(client, "Authorization", token_.c_str());
+    esp_http_client_set_method(client_, m);
+    esp_http_client_set_header(client_, "Content-Type", "application/json");
+    if (token_.empty()) esp_http_client_delete_header(client_, "Authorization");
+    else esp_http_client_set_header(client_, "Authorization", token_.c_str());
 
     int status = 0;
-    response->clear();
-    if (esp_http_client_open(client, body.size()) == ESP_OK) {
-        if (body.empty() || esp_http_client_write(client, body.data(), body.size()) == static_cast<int>(body.size())) {
-            esp_http_client_fetch_headers(client);
-            status = esp_http_client_get_status_code(client);
-            char buf[512];
-            int n;
-            while ((n = esp_http_client_read(client, buf, sizeof buf)) > 0) response->append(buf, n);
-        }
+    if (esp_http_client_open(client_, body.size()) == ESP_OK &&
+        (body.empty() || esp_http_client_write(client_, body.data(), body.size()) == static_cast<int>(body.size())) &&
+        esp_http_client_fetch_headers(client_) >= 0) {
+        status = esp_http_client_get_status_code(client_);
+        char buf[512];
+        int n;
+        while ((n = esp_http_client_read(client_, buf, sizeof buf)) > 0) response->append(buf, n);
     }
-    esp_http_client_close(client);
-    esp_http_client_cleanup(client);
 
-    if (!ok(status)) ESP_LOGW(TAG, "%s %s -> %d %s", method, path.c_str(), status, response->c_str());
+    // Keep the connection only if this answer was read to its end; otherwise the next
+    // request would start reading the rest of this one.
+    if (status == 0 || !esp_http_client_is_complete_data_received(client_)) {
+        esp_http_client_cleanup(client_);
+        client_ = nullptr;
+    }
     return status;
 }
 
