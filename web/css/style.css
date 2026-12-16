@@ -260,8 +260,14 @@ figcaption { color: var(--ink-muted); font-size: 0.875rem; margin-top: var(--spa
 .chain rect { fill: var(--ground); stroke: var(--ink); stroke-width: 1.5; }
 .chain .small { fill: var(--ink-muted); font-size: 8px; }
 .chain .console { stroke: var(--console); stroke-width: 3; }   /* the rollover cable: console blue */
-.photo { margin-top: var(--space-6); }
-.photo img { max-width: 24rem; }   /* a portrait photo: full width would be taller than the screen */
+/* The probe photos: stacked on a phone; on a wide screen the two closed shots sit
+   in one column and the lid-off shot (portrait) beside them. */
+.gallery { display: grid; gap: var(--space-6); margin-top: var(--space-6); align-items: start; }
+.photo img[height="1200"] { max-width: 24rem; }   /* portrait: full width would be taller than the screen */
+@media (min-width: 48rem) {
+  .gallery { grid-template-columns: 3fr 2fr; }
+  .gallery .photo:last-child { grid-column: 2; grid-row: 1 / span 2; }
+}
 .photo img, .media video { width: 100%; height: auto; display: block; background: var(--well); }
 .parts { margin-top: var(--space-6); width: 100%; }
 .parts td { white-space: normal; }   /* the descriptions wrap on a phone; the page never scrolls sideways */

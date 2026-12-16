@@ -146,11 +146,21 @@ SPDX-License-Identifier: AGPL-3.0-or-later
         <figcaption id="chain-caption">from the probe to the switch: the ESP32 talks serial, the MAX3232 turns it into RS-232, the rollover cable goes into the console port.</figcaption>
       </figure>
 
-      <!-- Shown only when the photo exists: landing.js hides the figure if it doesn't load -->
-      <figure class="photo media">
-        <img src="media/probe.jpg" alt="the probe with its lid off: the Olimex ESP32-POE-ISO board, its UEXT header wired to the MAX3232 module and the DB9 socket at the top, the PoE jack at the bottom" loading="lazy" width="900" height="1200">
-        <figcaption>the probe with its lid off.</figcaption>
-      </figure>
+      <!-- Each photo is shown only when its file exists: landing.js hides a figure whose image doesn't load -->
+      <div class="gallery">
+        <figure class="photo media">
+          <img src="media/probe-top.jpg" alt="the probe closed, from above: a teal 3D-printed case with the DB9 console socket at one end and vents over the board" loading="lazy" width="1200" height="470">
+          <figcaption>closed: the console socket at one end.</figcaption>
+        </figure>
+        <figure class="photo media">
+          <img src="media/probe-side.jpg" alt="the probe from the side, showing the cut-out for the USB port" loading="lazy" width="1200" height="347">
+          <figcaption>from the side: USB for power and flashing.</figcaption>
+        </figure>
+        <figure class="photo media">
+          <img src="media/probe.jpg" alt="the probe with its lid off: the Olimex ESP32-POE-ISO board, its UEXT header wired to the MAX3232 module and the DB9 socket at the top, the PoE jack at the bottom" loading="lazy" width="900" height="1200">
+          <figcaption>the probe with its lid off.</figcaption>
+        </figure>
+      </div>
 
       <table class="parts">
         <thead><tr><th>part</th><th>what it does</th></tr></thead>
