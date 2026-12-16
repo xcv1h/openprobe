@@ -337,7 +337,7 @@ Don't: colour these second-hand (everything here is second-hand; the heading say
 TopologyMap answers "how is it cabled?" above the DeviceTable on a scan: every device and cable the scan knows about, drawn with Cytoscape.js (`web/js/map.js`).
 
 - Layered from the first stop: row 0 is the switch at stop 1, each row below one more hop. A switch with CDP off has no cables and sits on its own.
-- Shape by CDP capability: switch (`S`, even with `R`) a square, router (`R` only) a circle, anything else a diamond. The name under it, then `stop 2` or `not yet`.
+- Shape by CDP capability: switch (`S`) a square, router (`R`) a circle, anything else a diamond. `R` and `S` together is a layer 3 switch or a router with a switch card (a 1941 with an EHWIC reports `R S I`); CDP can't tell which, so the platform decides: a Cisco switch family (`WS-C…`, `C9300`, `IE-…`) is a square, anything else a circle. The name under it, then `stop 2` or `not yet`.
 - Confirmed by a stop: `ink` outline and text. Only heard: `wire-brown`, dashed. A finding at its stop: `wire-orange` outline and ◆ before the name.
 - Cables are `line-strong` hairlines; a cable reported from both ends is one line. Ports (`Gi1/0/24`, `ink-muted`) at each end, only once zoomed in enough to read them. They are shortened the way IOS shortens them, because the map has no room; the DeviceTable keeps them as printed. A cable between two devices on the same row bows above it, so it never seems to run through the device between them.
 - A tap on a device lights it and its cables (`ink`), dims the rest to 30%, and selects its row in the table (`surface-raised`); a tap on a row does the same on the map; empty space clears it. A `fit` button resets the view.

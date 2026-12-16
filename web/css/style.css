@@ -261,6 +261,7 @@ figcaption { color: var(--ink-muted); font-size: 0.875rem; margin-top: var(--spa
 .chain .small { fill: var(--ink-muted); font-size: 8px; }
 .chain .console { stroke: var(--console); stroke-width: 3; }   /* the rollover cable: console blue */
 .photo { margin-top: var(--space-6); }
+.photo img { max-width: 24rem; }   /* a portrait photo: full width would be taller than the screen */
 .photo img, .media video { width: 100%; height: auto; display: block; background: var(--well); }
 .parts { margin-top: var(--space-6); width: 100%; }
 .parts td { white-space: normal; }   /* the descriptions wrap on a phone; the page never scrolls sideways */

@@ -29,10 +29,18 @@ const topology = (() => {
 
   // Switch square, router circle, anything else diamond. A layer 3 switch
   // reports "R S": it's still a switch.
-  function shapeOf(capabilities) {
+  // R and S together is either a layer 3 switch or a router with a switch card in it
+  // (a 1941 with an EHWIC switch module reports "R S I" too). CDP can't tell them apart,
+  // so the platform decides: Cisco's switch families are square, anything else with R is
+  // a router.
+  const SWITCH_PLATFORM = /\b(WS-C|C9\d{3}|C3\d{3}|C2\d{3}|C1000|IE-?\d|CBS\d|SG\d|Catalyst)/i;
+
+  function shapeOf(capabilities, platform) {
     const letters = (capabilities || '').split(/\s+/);
-    if (letters.includes('S')) return 'rectangle';
-    if (letters.includes('R')) return 'ellipse';
+    const router = letters.includes('R');
+    const sw = letters.includes('S');
+    if (sw && (!router || SWITCH_PLATFORM.test(platform || ''))) return 'rectangle';
+    if (router) return 'ellipse';
     return 'diamond';
   }
 
@@ -152,7 +160,7 @@ const topology = (() => {
       return {
         id: d.id,
         label: (finding ? '◆ ' : '') + name + '\n' + (d.stop ? 'stop ' + stopNumber[d.stop] : 'not yet'),
-        shape: shapeOf(d.capabilities),
+        shape: shapeOf(d.capabilities, d.platform),
         classes: [d.stop ? '' : 'heard', finding ? 'finding' : ''].join(' ').trim(),
       };
     });
